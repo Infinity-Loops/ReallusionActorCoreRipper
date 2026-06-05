@@ -3,10 +3,9 @@ const path = require('path');
 const { download } = require('./lib/download');
 const { decryptBuffer } = require('./lib/decrypt');
 const { downloadTextures } = require('./lib/textures');
-const { convertToFbx } = require('./lib/convert');
-const { convertToGlb } = require('./lib/convert');
+const { convertGlbToFbx } = require('./lib/assimp-convert');
+const { embedTextures, exportGltfWithTexturePaths } = require('./lib/glb-embed');
 
-const settings = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings.json'), 'utf8'));
 
 async function main() {
   const args = process.argv.slice(2);
@@ -14,7 +13,7 @@ async function main() {
   const jsonPath = args.find(a => !a.startsWith('--'));
 
   if (!jsonPath) {
-    console.error('Usage: node reallusion_decrypt.js [--fbx|--glb] <path-to-json>');
+    console.error('Usage: node main.js [--fbx|--glb] <path-to-json>');
     process.exit(1);
   }
 
@@ -66,14 +65,19 @@ async function main() {
 
   // --- Convert ---
   if (mode === 'fbx') {
+    // Write a temp .gltf with texture URIs so Assimp references them externally
+    const { gltfPath, binPath } = exportGltfWithTexturePaths(decGlbPath, outDir, textureMap);
+
     const fbxPath = path.join(outDir, `${name}.fbx`);
-    console.log('\n[Convert] GLB -> FBX...');
-    convertToFbx(settings.blenderPath, decGlbPath, fbxPath, textureMap);
+    console.log('\n[Convert] GLB -> FBX via Assimp...');
+    convertGlbToFbx(gltfPath, fbxPath);
     console.log('[Convert] Done!');
+    fs.unlinkSync(gltfPath);
+    fs.unlinkSync(binPath);
   } else {
     const glbPath = path.join(outDir, `${name}.glb`);
     console.log('\n[Convert] Embedding textures into GLB...');
-    convertToGlb(settings.blenderPath, decGlbPath, glbPath, textureMap);
+    embedTextures(decGlbPath, glbPath, textureMap);
     console.log('[Convert] Done!');
   }
 

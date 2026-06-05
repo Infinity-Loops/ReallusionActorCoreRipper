@@ -5,16 +5,11 @@ Decrypts and converts 3D character models from Reallusion ActorCore into usable 
 ## Requirements
 
 - [Node.js](https://nodejs.org/)
-- [Blender](https://www.blender.org/) (update path in `settings.json`)
 
 ## Setup
 
-Edit `settings.json` with your Blender installation path:
-
-```json
-{
-  "blenderPath": "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
-}
+```bash
+npm install
 ```
 
 ## Usage
@@ -71,3 +66,9 @@ ModelName/
 ```
 
 Single self-contained file with all textures embedded.
+
+## Supported platforms
+
+- Windows x64 / x86
+- Linux x64
+- macOS ARM64 (Apple Silicon)

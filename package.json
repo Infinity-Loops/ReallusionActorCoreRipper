@@ -1,0 +1,27 @@
+{
+  "name": "tool",
+  "version": "1.0.0",
+  "description": "Decrypts and converts 3D character models from Reallusion ActorCore into usable FBX or GLB files.",
+  "main": "main.js",
+  "directories": {
+    "lib": "lib"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Infinity-Loops/ReallusionActorCoreRipper.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Infinity-Loops/ReallusionActorCoreRipper/issues"
+  },
+  "homepage": "https://github.com/Infinity-Loops/ReallusionActorCoreRipper#readme",
+  "dependencies": {
+    "koffi": "^3.0.2"
+  }
+}
