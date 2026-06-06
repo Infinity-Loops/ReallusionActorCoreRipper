@@ -1,74 +1,72 @@
 # Reallusion ActorCore Ripper
 
-Decrypts and converts 3D character models from Reallusion ActorCore into usable FBX or GLB files.
+Browse, search, and download 3D characters, motions, and props from Reallusion ActorCore. Decrypts and converts to FBX or GLB.
 
 ## Requirements
 
 - [Node.js](https://nodejs.org/)
+- [Python 3.10](https://www.python.org/) with [Autodesk FBX SDK](https://aps.autodesk.com/developer/overview/fbx-sdk) (for FBX export)
 
 ## Setup
 
 ```bash
+cd tool
 npm install
+```
+
+Install the FBX Python SDK wheel:
+```bash
+py -3.10 -m pip install "<path-to-fbx-sdk>/fbx-2020.3.9-cp310-none-win_amd64.whl"
 ```
 
 ## Usage
 
-### Windows
+Run the tool:
 
-Drag and drop a `.json` file onto:
+- **Windows**: double-click `run-tool.bat`
+- **Linux / macOS**: `./run-tool.sh`
 
-- `decrypt-fbx.bat` - outputs FBX with external textures (ideal for Unity)
-- `decrypt-glb.bat` - outputs a single GLB with embedded textures
-
-### Linux / macOS
-
-```bash
-./decrypt-fbx.sh path/to/model.json
-./decrypt-glb.sh path/to/model.json
-```
-
-## How to get the JSON files
-
-1. Open https://actorcore.reallusion.com/3d-character/ in your browser
-2. Open DevTools > **Network** tab
-3. Browse or preview the character you want
-4. Filter network requests for POST calls to:
-   ```
-   https://api-actorcore.reallusion.com/v2/Content/GLB
-   ```
-5. Find the response that matches your model. For example, if you're viewing **Business-M-0084**, look for a response starting with:
-   ```json
-   {"ReturnCode":2,"ReturnData":{"Name":"Business-M-0084",...}}
-   ```
-6. Copy the full response JSON and save it as a `.json` file (e.g. `business-m-0084.json`)
-7. Place the `.json` file anywhere and drag it onto the bat script
+The app opens in your browser at `http://localhost:3939`. Browse characters and motions, filter by category and tags, then click FBX or GLB to download.
 
 ## Output
+
+Downloaded models are saved to the `output/` folder.
 
 ### FBX mode
 
 ```
-ModelName/
-  ModelName.fbx
-  textures/
-    Character_Diffuse.png
-    Character_Normal.jpg
-    Character_Metallic.jpg
-    ...
+output/
+  ModelName/
+    ModelName.fbx
+    textures/
+      Character_Diffuse.png
+      Character_Normal.jpg
+      Character_Metallic.jpg
+      ...
 ```
+
+FBX with externally referenced textures. Includes:
+- Mesh with normals and UVs
+- Skeleton with proper bind pose
+- Skinning weights
+- Blend shapes / morph targets
+- Animations (continuous Euler, cubic interpolation)
+- Materials with texture references
 
 ### GLB mode
 
 ```
-ModelName/
-  ModelName.glb
+output/
+  ModelName/
+    ModelName.glb
 ```
 
 Single self-contained file with all textures embedded.
 
+Motions (animations) export without a textures folder.
+
 ## Supported platforms
 
-- Windows x64 / x86
+- Windows x64
 - Linux x64
 - macOS ARM64 (Apple Silicon)
