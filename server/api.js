@@ -4,7 +4,7 @@ const { download } = require('../lib/download');
 const { decryptBuffer } = require('../lib/decrypt');
 const { downloadTextures } = require('../lib/textures');
 const { convertGlbToFbx } = require('../lib/fbx-convert');
-const { embedTextures } = require('../lib/glb-embed');
+const { embedTextures, extractTexturesFromGlb } = require('../lib/glb-embed');
 
 const API_BASE = 'https://api-actorcore.reallusion.com';
 const PAGE_SIZE = 30;
@@ -65,23 +65,33 @@ async function searchContent({ keyword, page, level1, level2, tags, orderBy }) {
   const totalCount = res.ReturnData.generalinfo?.totalcnt || content.length;
   const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
-  const items = content.map(item => ({
-    CID: item.cid,
-    Name: item.name,
-    UrlName: item.urlname,
-    Thumbnail: item.sthumb ? `${THUMB_CDN}/${item.cid}/${item.sthumb}` : '',
-    Tags: item.itemtype || [],
-    Price: item.prc,
-    ListPrice: item.lprc,
-    IsHot: item.is_hot,
-    IsNew: item.is_new,
-    DummyActorId: item.DefaultPreviewDummy || '',
-  }));
+  const items = content.map(item => {
+    const types = item.itemtype || [];
+    const isMotion = types.some(t => t === 'animation' || t === 'rlMotion');
+    const isProp = types.includes('Props') || types.includes('Accessories');
+    return {
+      CID: item.cid,
+      Name: item.name,
+      UrlName: item.urlname,
+      Thumbnail: item.sthumb ? `${THUMB_CDN}/${item.cid}/${item.sthumb}` : '',
+      AnimatedThumb: item.dthumb ? `${THUMB_CDN}/${item.cid}/${item.dthumb}` : '',
+      Tags: item.itemtype || [],
+      Price: item.prc,
+      ListPrice: item.lprc,
+      IsHot: item.is_hot,
+      IsNew: item.is_new,
+      DummyActorId: item.DefaultPreviewDummy || '',
+      IsMotion: isMotion,
+      IsProp: isProp,
+      ContentType: isProp ? 'prop' : isMotion ? 'motion' : 'actor',
+    };
+  });
 
   return { items, totalPages, totalCount };
 }
 
 const DEFAULT_DUMMY_ACTOR = 'JIC2bc567c70df227fe3';
+const PROP_DUMMY_ACTOR = 'JIC35717ce156fcbaf21';
 
 async function getGlbInfo(cid, type = 'actor', dummyActorId = '') {
   let body;
@@ -91,6 +101,13 @@ async function getGlbInfo(cid, type = 'actor', dummyActorId = '') {
       MainContentID: cid,
       AdditionalContentID: '',
       ConvertParameter: { Size4096: 1, FormatDefault: 1, BlendShape: 1 },
+      TextureSD: false,
+    };
+  } else if (type === 'prop') {
+    body = {
+      MainContentID: PROP_DUMMY_ACTOR,
+      AdditionalContentID: cid,
+      ConvertParameter: { SizeDefault: 1, FormatDefault: 1, EmbedTexture: 1, ExportOnlyAccessory: 1 },
       TextureSD: false,
     };
   } else {
@@ -110,6 +127,7 @@ async function getGlbInfo(cid, type = 'actor', dummyActorId = '') {
   }
 
   console.log(`[GLB] Response: ${res.ReturnData.Name} (${res.ReturnData.UrlName})`);
+  res.ReturnData._embedTexture = !!body.ConvertParameter.EmbedTexture;
   return res.ReturnData;
 }
 
@@ -139,15 +157,25 @@ async function processModel({ cid, urlName, mode, type, dummyActorId, outputDir,
   fs.writeFileSync(decPath, decrypted);
 
   const texDir = path.join(modelDir, 'textures');
-  let textureMap = {};
-  if (data.Mesh) {
+  let hasTextures = false;
+  const texturesEmbeddedInGlb = data._embedTexture;
+
+  if (texturesEmbeddedInGlb) {
+    // Textures are already inside the GLB, extract them for FBX mode
+    if (mode === 'fbx') {
+      emit('Extracting textures...');
+      fs.mkdirSync(texDir, { recursive: true });
+      extractTexturesFromGlb(decPath, texDir);
+      hasTextures = fs.readdirSync(texDir).length > 0;
+    }
+  } else if (data.Mesh) {
+    // Textures are external, download them
     fs.mkdirSync(texDir, { recursive: true });
-    textureMap = await downloadTextures(data.Mesh, texDir, (current, total, texType, pct) => {
+    const textureMap = await downloadTextures(data.Mesh, texDir, (current, total, texType, pct) => {
       emit(`Textures (${current + 1}/${total}) ${texType} ${pct}%`, pct);
     });
+    hasTextures = Object.keys(textureMap).length > 0;
   }
-
-  const hasTextures = Object.keys(textureMap).length > 0;
 
   if (mode === 'fbx') {
     emit('Converting to FBX...');
@@ -156,8 +184,10 @@ async function processModel({ cid, urlName, mode, type, dummyActorId, outputDir,
   } else {
     emit('Building GLB...');
     const glbPath = path.join(modelDir, `${name}.glb`);
-    if (hasTextures) {
-      embedTextures(decPath, glbPath, textureMap);
+    if (texturesEmbeddedInGlb) {
+      fs.copyFileSync(decPath, glbPath);
+    } else if (hasTextures) {
+      embedTextures(decPath, glbPath, await downloadTextures(data.Mesh, texDir));
       fs.rmSync(texDir, { recursive: true, force: true });
     } else {
       fs.copyFileSync(decPath, glbPath);

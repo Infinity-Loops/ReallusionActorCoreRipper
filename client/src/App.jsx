@@ -1,4 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import ActorCard from './components/ActorCard';
+import MotionCard from './components/MotionCard';
+import PropCard from './components/PropCard';
 
 const SORT_OPTIONS = [
   { value: 'Date DESC', label: 'New Releases' },
@@ -61,7 +64,7 @@ export default function App() {
 
   const handleDownload = async (item, mode) => {
     const key = `${item.CID}-${mode}`;
-    setDownloading(d => ({ ...d, [key]: 'Starting...' }));
+    setDownloading(d => ({ ...d, [key]: { text: 'Starting...' } }));
     try {
       const res = await fetch('/api/download', {
         method: 'POST',
@@ -70,7 +73,7 @@ export default function App() {
           cid: item.CID,
           urlName: item.UrlName,
           mode,
-          type: level1 === 29 ? 'actor' : 'motion',
+          type: item.ContentType,
           dummyActorId: item.DummyActorId || '',
         }),
       });
@@ -170,37 +173,11 @@ export default function App() {
       ) : (
         <>
           <div className="grid">
-            {items.map(item => (
-              <div className="card" key={item.CID}>
-                <img src={item.Thumbnail} alt={item.Name} loading="lazy" />
-                <div className="card-info">
-                  <h3>{item.Name}</h3>
-                  <div className="card-price">
-                    {item.Price === 0 ? 'Free' : `$${item.Price}`}
-                    {item.ListPrice > item.Price && <span className="original-price">${item.ListPrice}</span>}
-                  </div>
-                </div>
-                <div className="card-actions">
-                  {downloading[`${item.CID}-fbx`] || downloading[`${item.CID}-glb`] ? (
-                    <div className="progress-container">
-                      <div className="progress-text">
-                        {(downloading[`${item.CID}-fbx`] || downloading[`${item.CID}-glb`])?.text || 'Starting...'}
-                      </div>
-                      {(downloading[`${item.CID}-fbx`] || downloading[`${item.CID}-glb`])?.pct != null && (
-                        <div className="progress-bar">
-                          <div className="progress-fill" style={{ width: `${(downloading[`${item.CID}-fbx`] || downloading[`${item.CID}-glb`]).pct}%` }} />
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <>
-                      <button className="btn btn-fbx" onClick={() => handleDownload(item, 'fbx')}>FBX</button>
-                      <button className="btn btn-glb" onClick={() => handleDownload(item, 'glb')}>GLB</button>
-                    </>
-                  )}
-                </div>
-              </div>
-            ))}
+            {items.map(item => {
+              if (item.IsMotion) return <MotionCard key={item.CID} item={item} onDownload={handleDownload} downloading={downloading} />;
+              if (item.IsProp) return <PropCard key={item.CID} item={item} onDownload={handleDownload} downloading={downloading} />;
+              return <ActorCard key={item.CID} item={item} onDownload={handleDownload} downloading={downloading} />;
+            })}
           </div>
 
           <div className="pagination">
